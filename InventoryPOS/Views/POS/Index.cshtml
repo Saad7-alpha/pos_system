@@ -1,0 +1,420 @@
+@model IEnumerable<Product>
+@{
+    ViewData["Title"] = "POS Terminal";
+    ViewData["PageTitle"] = "POS Terminal";
+}
+
+@section Styles {
+<style>
+    .product-card {
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .product-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    .cart-panel {
+        position: sticky;
+        top: 20px;
+        max-height: calc(100vh - 40px);
+        overflow-y: auto;
+    }
+    .cart-item {
+        border-left: 3px solid transparent;
+    }
+    .cart-item:hover {
+        border-left-color: #667eea;
+    }
+    .barcode-input {
+        font-family: 'Courier New', monospace;
+        font-size: 1.1rem;
+    }
+    .category-btn.active {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+        color: white !important;
+    }
+</style>
+}
+
+<div class="row g-4">
+    <!-- Products Section -->
+    <div class="col-lg-8">
+        <!-- Search & Barcode -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                            <input type="text" id="barcodeInput" class="form-control barcode-input" 
+                                   placeholder="Scan barcode or type product name..." autofocus />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <input type="text" id="searchInput" class="form-control" 
+                               placeholder="Search products..." />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Categories -->
+        <div class="mb-4">
+            <div class="d-flex gap-2 flex-wrap" id="categoryFilters">
+                <button class="btn btn-outline-primary category-btn active" data-category="all">
+                    All Products
+                </button>
+                @if (ViewBag.Categories != null)
+                {
+                    foreach (var cat in ViewBag.Categories as List<Category>)
+                    {
+                        <button class="btn btn-outline-primary category-btn" data-category="@cat.Id">
+                            @cat.Name
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+
+        <!-- Products Grid -->
+        <div class="row g-3" id="productsGrid">
+            @foreach (var product in Model)
+            {
+                <div class="col-md-4 col-lg-3 product-item" data-category="@product.CategoryId" data-name="@product.Name.ToLower()">
+                    <div class="card border-0 shadow-sm product-card h-100" onclick="addToCart(@product.Id)">
+                        <div class="card-body text-center">
+                            @if (!string.IsNullOrEmpty(product.ImageUrl))
+                            {
+                                <img src="@product.ImageUrl" alt="@product.Name" class="img-fluid mb-2" style="max-height: 80px;" />
+                            }
+                            else
+                            {
+                                <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-2" 
+                                     style="width: 60px; height: 60px;">
+                                    <i class="bi bi-box-seam fs-4 text-muted"></i>
+                                </div>
+                            }
+                            <h6 class="card-title mb-1">@product.Name</h6>
+                            <p class="text-muted small mb-1">@product.Barcode</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-primary">$@product.UnitPrice.ToString("N2")</span>
+                                <span class="badge @(product.StockQuantity <= product.ReorderLevel ? "bg-danger" : "bg-success")">
+                                    Stock: @product.StockQuantity
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Cart Panel -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm cart-panel">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0"><i class="bi bi-cart3 me-2"></i>Current Sale</h5>
+            </div>
+            <div class="card-body">
+                <!-- Customer Selection -->
+                <div class="mb-3">
+                    <label class="form-label">Customer (Optional)</label>
+                    <select id="customerSelect" class="form-select form-select-sm">
+                        <option value="">Walk-in Customer</option>
+                        @if (ViewBag.Customers != null)
+                        {
+                            foreach (var customer in ViewBag.Customers as List<Customer>)
+                            {
+                                <option value="@customer.Id">@customer.Name</option>
+                            }
+                        }
+                    </select>
+                </div>
+
+                <!-- Cart Items -->
+                <div id="cartItems" class="mb-3" style="max-height: 300px; overflow-y: auto;">
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-cart-x fs-1"></i>
+                        <p class="mb-0 mt-2">Cart is empty</p>
+                        <small>Scan or click products to add</small>
+                    </div>
+                </div>
+
+                <!-- Totals -->
+                <div class="border-top pt-3">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Subtotal:</span>
+                        <span class="fw-bold" id="subTotal">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Tax (@ViewBag.TaxRate%):</span>
+                        <span class="fw-bold" id="taxAmount">$0.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">Discount:</span>
+                        <input type="number" id="discountInput" class="form-control form-control-sm" 
+                               style="width: 100px;" value="0" min="0" onchange="updateDiscount()" />
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 fs-5">
+                        <span class="fw-bold">Total:</span>
+                        <span class="fw-bold text-primary" id="totalAmount">$0.00</span>
+                    </div>
+
+                    <!-- Payment Method -->
+                    <div class="mb-3">
+                        <label class="form-label">Payment Method</label>
+                        <select id="paymentMethod" class="form-select">
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                            <option value="QR">QR Code</option>
+                        </select>
+                    </div>
+
+                    <!-- Notes -->
+                    <div class="mb-3">
+                        <label class="form-label">Notes (Optional)</label>
+                        <textarea id="saleNotes" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success btn-lg" onclick="checkout()" id="checkoutBtn" disabled>
+                            <i class="bi bi-check-circle me-2"></i>Complete Sale
+                        </button>
+                        <button class="btn btn-outline-danger" onclick="clearCart()">
+                            <i class="bi bi-trash me-2"></i>Clear Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+let cart = [];
+const taxRate = @ViewBag.TaxRate;
+
+// Auto-focus on barcode input
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('barcodeInput').focus();
+    
+    // Handle barcode scanner input
+    document.getElementById('barcodeInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            const barcode = this.value.trim();
+            if (barcode) {
+                addByBarcode(barcode);
+                this.value = '';
+            }
+        }
+    });
+
+    // Search functionality
+    document.getElementById('searchInput').addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        document.querySelectorAll('.product-item').forEach(item => {
+            const name = item.dataset.name;
+            item.style.display = name.includes(searchTerm) ? '' : 'none';
+        });
+    });
+
+    // Category filter
+    document.querySelectorAll('.category-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            
+            const categoryId = this.dataset.category;
+            document.querySelectorAll('.product-item').forEach(item => {
+                if (categoryId === 'all' || item.dataset.category === categoryId) {
+                    item.style.display = '';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    });
+});
+
+async function addToCart(productId) {
+    const response = await fetch('/POS/AddToCart', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `productId=${productId}`
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+        updateCart(result.cart);
+    } else {
+        alert(result.message);
+    }
+}
+
+async function addByBarcode(barcode) {
+    const response = await fetch('/POS/AddByBarcode', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `barcode=${barcode}`
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+        updateCart(result.cart);
+    } else {
+        alert(result.message);
+    }
+}
+
+async function updateQuantity(productId, quantity) {
+    const response = await fetch('/POS/UpdateQuantity', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `productId=${productId}&quantity=${quantity}`
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+        updateCart(result.cart);
+    } else {
+        alert(result.message);
+    }
+}
+
+async function removeFromCart(productId) {
+    const response = await fetch('/POS/RemoveFromCart', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `productId=${productId}`
+    });
+    
+    const result = await response.json();
+    updateCart(result.cart);
+}
+
+async function clearCart() {
+    if (!confirm('Are you sure you want to clear the cart?')) return;
+    
+    const response = await fetch('/POS/ClearCart', { method: 'POST' });
+    const result = await response.json();
+    
+    if (result.success) {
+        cart = [];
+        renderCart();
+    }
+}
+
+function updateCart(cartData) {
+    cart = cartData.items || [];
+    renderCart();
+}
+
+function renderCart() {
+    const container = document.getElementById('cartItems');
+    
+    if (cart.length === 0) {
+        container.innerHTML = `
+            <div class="text-center text-muted py-4">
+                <i class="bi bi-cart-x fs-1"></i>
+                <p class="mb-0 mt-2">Cart is empty</p>
+                <small>Scan or click products to add</small>
+            </div>`;
+        document.getElementById('checkoutBtn').disabled = true;
+        updateTotals();
+        return;
+    }
+    
+    document.getElementById('checkoutBtn').disabled = false;
+    
+    let html = '';
+    cart.forEach(item => {
+        html += `
+            <div class="cart-item p-2 mb-2 bg-light rounded">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-0">${item.productName}</h6>
+                        <small class="text-muted">${item.barcode}</small>
+                    </div>
+                    <div class="text-end">
+                        <div class="fw-bold">$${item.totalPrice.toFixed(2)}</div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center mt-2">
+                    <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${item.productId}, ${item.quantity - 1})">-</button>
+                    <span class="mx-2">${item.quantity}</span>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="updateQuantity(${item.productId}, ${item.quantity + 1})">+</button>
+                    <button class="btn btn-sm btn-outline-danger ms-auto" onclick="removeFromCart(${item.productId})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </div>`;
+    });
+    
+    container.innerHTML = html;
+    updateTotals();
+}
+
+function updateTotals() {
+    const subTotal = cart.reduce((sum, item) => sum + item.totalPrice, 0);
+    const taxAmount = subTotal * (taxRate / 100);
+    const discount = parseFloat(document.getElementById('discountInput').value) || 0;
+    const total = subTotal + taxAmount - discount;
+    
+    document.getElementById('subTotal').textContent = `$${subTotal.toFixed(2)}`;
+    document.getElementById('taxAmount').textContent = `$${taxAmount.toFixed(2)}`;
+    document.getElementById('totalAmount').textContent = `$${total.toFixed(2)}`;
+}
+
+function updateDiscount() {
+    updateTotals();
+}
+
+async function checkout() {
+    if (cart.length === 0) {
+        alert('Cart is empty!');
+        return;
+    }
+    
+    const data = new URLSearchParams();
+    data.append('__RequestVerificationToken', document.querySelector('input[name="__RequestVerificationToken"]').value);
+    data.append('PaymentMethod', document.getElementById('paymentMethod').value);
+    data.append('DiscountAmount', document.getElementById('discountInput').value);
+    data.append('Notes', document.getElementById('saleNotes').value);
+    
+    const customerId = document.getElementById('customerSelect').value;
+    if (customerId) {
+        data.append('CustomerId', customerId);
+    }
+    
+    const response = await fetch('/POS/Checkout', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: data.toString()
+    });
+    
+    const result = await response.json();
+    if (result.success) {
+        if (confirm(`Sale completed!\nInvoice: ${result.invoiceNumber}\n\nPrint invoice?`)) {
+            window.location.href = result.redirectUrl;
+        } else {
+            window.location.reload();
+        }
+    } else {
+        alert(result.message || 'Checkout failed!');
+    }
+}
+</script>
+}

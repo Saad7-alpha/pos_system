@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Inventory POS</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body>
+    @{
+        var isLoggedIn = User.Identity?.IsAuthenticated ?? false;
+        var userRole = Context.Session.GetString("UserRole") ?? "";
+        var userName = Context.Session.GetString("UserName") ?? "User";
+    }
+
+    @if (isLoggedIn)
+    {
+        <div class="d-flex" id="wrapper">
+            <!-- Sidebar -->
+            <div class="sidebar" id="sidebar-wrapper">
+                <div class="sidebar-heading text-center py-4 primary-text fs-4 fw-bold text-uppercase border-bottom">
+                    <i class="bi bi-cart4 me-2"></i>Inventory POS
+                </div>
+                <div class="list-group list-group-flush my-3">
+                    <a asp-controller="Dashboard" asp-action="Index" class="list-group-item list-group-item-action bg-transparent second-text">
+                        <i class="bi bi-speedometer2 me-2"></i>Dashboard
+                    </a>
+                    
+                    <a asp-controller="POS" asp-action="Index" class="list-group-item list-group-item-action bg-transparent second-text">
+                        <i class="bi bi-receipt me-2"></i>POS Terminal
+                    </a>
+                    
+                    @if (userRole == "Admin")
+                    {
+                        <a asp-controller="Products" asp-action="Index" class="list-group-item list-group-item-action bg-transparent second-text">
+                            <i class="bi bi-box-seam me-2"></i>Products
+                        </a>
+                        
+                        <a asp-controller="Categories" asp-action="Index" class="list-group-item list-group-item-action bg-transparent second-text">
+                            <i class="bi bi-tags me-2"></i>Categories
+                        </a>
+                    }
+                    
+                    <a asp-controller="Reports" asp-action="Sales" class="list-group-item list-group-item-action bg-transparent second-text">
+                        <i class="bi bi-graph-up me-2"></i>Sales Reports
+                    </a>
+                    
+                    <a asp-controller="Reports" asp-action="LowStock" class="list-group-item list-group-item-action bg-transparent second-text">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Stock Alerts
+                    </a>
+                    
+                    @if (userRole == "Admin")
+                    {
+                        <a asp-controller="Reports" asp-action="Inventory" class="list-group-item list-group-item-action bg-transparent second-text">
+                            <i class="bi bi-clipboard-data me-2"></i>Inventory Report
+                        </a>
+                    }
+                    
+                    <a asp-controller="Account" asp-action="Logout" class="list-group-item list-group-item-action bg-transparent text-danger fw-bold">
+                        <i class="bi bi-box-arrow-left me-2"></i>Logout
+                    </a>
+                </div>
+            </div>
+
+            <!-- Page Content -->
+            <div id="page-content-wrapper">
+                <nav class="navbar navbar-expand-lg navbar-light bg-white py-4 px-4 border-bottom">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-list fs-4 me-3" id="menu-toggle" style="cursor: pointer;"></i>
+                        <h2 class="fs-4 m-0">@ViewData["PageTitle"]</h2>
+                    </div>
+
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+
+                    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                        <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle second-text fw-bold" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown">
+                                    <i class="bi bi-person-circle me-2"></i>@userName (@userRole)
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li><a class="dropdown-item" asp-controller="Account" asp-action="Logout">Logout</a></li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+                </nav>
+
+                <div class="container-fluid px-4 py-4">
+                    @if (TempData["SuccessMessage"] != null)
+                    {
+                        <div class="alert alert-success alert-dismissible fade show" role="alert">
+                            <i class="bi bi-check-circle me-2"></i>@TempData["SuccessMessage"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+                    
+                    @if (TempData["ErrorMessage"] != null)
+                    {
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2"></i>@TempData["ErrorMessage"]
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    }
+                    
+                    @RenderBody()
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        @RenderBody()
+    }
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <!-- Custom JS -->
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

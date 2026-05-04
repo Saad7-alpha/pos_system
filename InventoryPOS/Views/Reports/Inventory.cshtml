@@ -1,0 +1,149 @@
+@model IEnumerable<Product>
+@{
+    ViewData["Title"] = "Inventory Report";
+    ViewData["PageTitle"] = "Inventory Report";
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label">Filter by Category</label>
+                <select name="categoryId" class="form-select">
+                    <option value="">All Categories</option>
+                    @if (ViewBag.Categories != null)
+                    {
+                        foreach (var cat in ViewBag.Categories as SelectList)
+                        {
+                            <option value="@cat.Value" selected="@(cat.Selected ? "selected" : "")">@cat.Text</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-6">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search me-2"></i>Filter
+                </button>
+                <a asp-action="Inventory" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-clipboard-data me-2"></i>Product Inventory</h5>
+        <button class="btn btn-sm btn-outline-primary" onclick="window.print()">
+            <i class="bi bi-printer me-2"></i>Print
+        </button>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Product</th>
+                            <th>Barcode</th>
+                            <th>Category</th>
+                            <th class="text-end">Cost Price</th>
+                            <th class="text-end">Selling Price</th>
+                            <th class="text-center">Stock</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Value</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            int index = 1;
+                            decimal totalValue = 0;
+                        }
+                        @foreach (var product in Model)
+                        {
+                            var stockValue = product.StockQuantity * product.UnitPrice;
+                            totalValue += stockValue;
+                            
+                            <tr>
+                                <td>@index</td>
+                                <td>
+                                    <strong>@product.Name</strong>
+                                    @if (!string.IsNullOrEmpty(product.ImageUrl))
+                                    {
+                                        <br />
+                                        <img src="@product.ImageUrl" alt="@product.Name" 
+                                             style="width: 40px; height: 40px; object-fit: cover;" 
+                                             class="rounded mt-1" />
+                                    }
+                                </td>
+                                <td><code>@product.Barcode</code></td>
+                                <td>@product.Category?.Name</td>
+                                <td class="text-end">$@(product.CostPrice?.ToString("N2") ?? "0.00")</td>
+                                <td class="text-end fw-bold">$@product.UnitPrice.ToString("N2")</td>
+                                <td class="text-center">
+                                    <span class="badge @(product.StockQuantity <= product.ReorderLevel ? "bg-danger" : "bg-success")">
+                                        @product.StockQuantity
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    @if (product.IsActive)
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-bold">$@stockValue.ToString("N2")</td>
+                            </tr>
+                            index++;
+                        }
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="8" class="text-end">Total Inventory Value:</td>
+                            <td class="text-end text-primary">$@totalValue.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox fs-1"></i>
+                <p class="mb-0 mt-2">No products found</p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Stock Summary -->
+<div class="row g-4 mt-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-primary text-white">
+            <div class="card-body text-center">
+                <h3>@Model.Count()</h3>
+                <p class="mb-0">Total Products</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-success text-white">
+            <div class="card-body text-center">
+                <h3>@Model.Count(p => p.StockQuantity > p.ReorderLevel)</h3>
+                <p class="mb-0">In Stock</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-danger text-white">
+            <div class="card-body text-center">
+                <h3>@Model.Count(p => p.StockQuantity <= p.ReorderLevel)</h3>
+                <p class="mb-0">Low Stock</p>
+            </div>
+        </div>
+    </div>
+</div>
