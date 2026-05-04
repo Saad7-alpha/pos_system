@@ -1,0 +1,156 @@
+@model InventoryPOS.ViewModels.SalesReportViewModel
+@{
+    ViewData["Title"] = "Sales Report";
+    ViewData["PageTitle"] = "Sales Report";
+}
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Start Date</label>
+                <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">End Date</label>
+                <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate" />
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-search me-2"></i>Filter
+                </button>
+                <a asp-action="Sales" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-primary text-white">
+            <div class="card-body text-center">
+                <h3>@Model.TotalTransactions</h3>
+                <p class="mb-0">Total Transactions</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-success text-white">
+            <div class="card-body text-center">
+                <h3>$@Model.TotalRevenue.ToString("N2")</h3>
+                <p class="mb-0">Total Revenue</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-info text-white">
+            <div class="card-body text-center">
+                <h3>$@(Model.TotalTransactions > 0 ? (Model.TotalRevenue / Model.TotalTransactions).ToString("N2") : "0.00")</h3>
+                <p class="mb-0">Average Sale</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sales Table -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-table me-2"></i>Sales Details</h5>
+        <button class="btn btn-sm btn-outline-primary" onclick="window.print()">
+            <i class="bi bi-printer me-2"></i>Print
+        </button>
+    </div>
+    <div class="card-body p-0">
+        @if (Model.Sales.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Date/Time</th>
+                            <th>Customer</th>
+                            <th>Cashier</th>
+                            <th>Payment</th>
+                            <th class="text-end">Subtotal</th>
+                            <th class="text-end">Tax</th>
+                            <th class="text-end">Discount</th>
+                            <th class="text-end">Total</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var sale in Model.Sales)
+                        {
+                            <tr>
+                                <td><code>@sale.InvoiceNumber</code></td>
+                                <td>@sale.SaleDate.ToString("MMM dd, yyyy HH:mm")</td>
+                                <td>@sale.CustomerName</td>
+                                <td>@sale.CashierName</td>
+                                <td><span class="badge bg-info">@sale.PaymentMethod</span></td>
+                                <td class="text-end">$@sale.SubTotal.ToString("N2")</td>
+                                <td class="text-end">$@sale.TaxAmount.ToString("N2")</td>
+                                <td class="text-end">$@sale.DiscountAmount.ToString("N2")</td>
+                                <td class="text-end fw-bold">$@sale.TotalAmount.ToString("N2")</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="toggleDetails(@sale.Id)">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr id="details-@sale.Id" style="display: none;">
+                                <td colspan="10" class="bg-light">
+                                    <div class="p-3">
+                                        <h6>Items:</h6>
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Product</th>
+                                                    <th>Barcode</th>
+                                                    <th>Qty</th>
+                                                    <th>Price</th>
+                                                    <th>Discount</th>
+                                                    <th>Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var item in sale.Items)
+                                                {
+                                                    <tr>
+                                                        <td>@item.ProductName</td>
+                                                        <td><code>@item.Barcode</code></td>
+                                                        <td>@item.Quantity</td>
+                                                        <td>$@item.UnitPrice.ToString("N2")</td>
+                                                        <td>$@item.Discount.ToString("N2")</td>
+                                                        <td>$@item.TotalPrice.ToString("N2")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox fs-1"></i>
+                <p class="mb-0 mt-2">No sales found for the selected period</p>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+function toggleDetails(saleId) {
+    const row = document.getElementById(`details-${saleId}`);
+    row.style.display = row.style.display === 'none' ? '' : 'none';
+}
+</script>
+}
